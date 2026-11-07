@@ -16,7 +16,7 @@ mkdir -p "$OUT/MacOS" "$OUT/Frameworks"
 # macOS 27 SDK でだけ AFM3 の新 API(PrivateCloudComputeLanguageModel / Attachment /
 # ContextOptions / capabilities / usage)をコンパイルする。**これらは型ごと 26 SDK に無い**ので、
 # `if #available` では解決できない(26 機でビルドが通らなくなり実際にリリースが止まった)
-SDKVER="$(xcrun --show-sdk-version 2>/dev/null || echo 0)"
+SDKVER="$(td_sdk_version)"   # xcrun --show-sdk-version は壊れる(common/version.sh 参照)
 AFM3=()
 if [ "${SDKVER%%.*}" -ge 27 ] 2>/dev/null; then
   AFM3=(-D TD_AFM3)

@@ -49,12 +49,16 @@ grep -m1 'OP_CommonAPIVersion = ' \
   /Applications/TouchDesigner.app/Contents/Resources/tfs/Samples/CPlusPlus/CHOP/CPlusPlus_Common.h
 ```
 
-**互換は一方向**(2026-10-20 実測):
+**互換は一方向**(2026-10-20 / 2026-11-08 実測):
 
-| ビルドした SDK | 2025.32280 の TD(common=1) | 2025.33070 の TD(common=2) |
-|---|---|---|
-| common=1(32280 の SDK) | 読める | **読める**(67種を新規作成・パラメータ生成・描画まで確認) |
-| common=2(33070 の SDK) | **拒否**(invalid opType name) | 読める |
+| ビルドした SDK | TD 32280(common=1) | TD 33070(common=2) | TD 33230(common=3) |
+|---|---|---|---|
+| common=1(32280 の SDK) | 読める | **読める**(67種を新規作成・パラメータ生成・描画まで) | **読める**(84種を新規作成・パラメータ生成) |
+| common=2(33070 の SDK) | **拒否**(invalid opType name) | 読める | **読める**(TOP/CHOP/DAT/SOP の4種・CoreText の描画まで) |
+| common=3(33230 の SDK) | 未確認(拒否されるはず) | 未確認(拒否されるはず) | 読める(全91フォルダのビルドと4種のロードを確認) |
+
+2026-11-08 時点でこのマシンの TD は **2025.33230(common=3)だけ**。既定の `TD_APP` でビルドすると
+common=3 になり、**33070 では読めないバンドル**ができる(33070 以降を対象にするなら 33070 の SDK が要る)。
 
 TD は自分が受け付ける common の範囲(Min〜Max)をプラグインへ渡しており、新しい TD は古い common も
 受け付ける。したがって**対応したい最も古い TD の SDK でビルドすれば、それより新しい TD でも動く**。

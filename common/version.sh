@@ -23,6 +23,19 @@ echo "TD SDK: $_td_app ($_td_ver)  [TD_APP で切替]"
 unset _td_app _td_ver
 TD_SWIFT_TARGET="arm64-apple-macos$TD_MIN_MACOS"     # swiftc 用(-target で明示すること)
 
+# ビルドに使われる macOS SDK のバージョン(例 27.2)。macOS 27 専用コードの有効/無効をこれで決める。
+# **`xcrun --show-sdk-version` は使わない。** 実測(2026-11・macOS 27.2): CommandLineTools に
+# 27.2 SDK が入ると、xcode-select が Xcode.app を指していても xcrun / clang の既定 SDK は CLT 側になり、
+# `--show-sdk-version` は Xcode の xcodebuild で CLT の SDK を引こうとして「cannot be located」で失敗する。
+# 空文字 → 0 扱いになり、27 機なのに LLM AFM の AFM3 と CoreAI の LLM / ImageGen が
+# **エラーも出さずにビルドから落ちる**。実際に clang が使う SDK の SDKSettings.plist を直接読む
+td_sdk_version() {
+    local p; p="$(xcrun --show-sdk-path 2>/dev/null)"
+    /usr/libexec/PlistBuddy -c "Print :Version" "$p/SDKSettings.plist" 2>/dev/null \
+        || xcrun --sdk macosx --show-sdk-version 2>/dev/null \
+        || echo 0
+}
+
 TD_REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo ..)"
 TD_VERSION="$(cat "$TD_REPO_ROOT/VERSION" 2>/dev/null || echo 0.0.0)"
 TD_BUILD="$(git -C "$TD_REPO_ROOT" rev-list --count HEAD 2>/dev/null || echo 0)"

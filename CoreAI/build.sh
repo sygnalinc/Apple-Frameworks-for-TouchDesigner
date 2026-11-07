@@ -58,12 +58,17 @@ echo "built: $(pwd)/build/$NAME.plugin ($DYLIB)"
 # ImageGen と共有するため CoreAI/ のまま(1フォルダ複数バンドルの型)。ヘルパ名 coreai-llm-helper は内部名
 # ヘルパは Apple coreai-models(SPM・BSD-3)を使う Swift パッケージ。macOS 27 SDK が要る
 # (Package.swift の platforms が 27.0)。26 機ではここをスキップして TOP だけ作る。
-SDKVER=$(xcrun --show-sdk-version 2>/dev/null | cut -d. -f1)
+SDKVER=$(td_sdk_version | cut -d. -f1)   # xcrun --show-sdk-version は壊れる(common/version.sh 参照)
 if [ "${SDKVER:-0}" -ge 27 ]; then
   NAME=LLMCoreAIDAT
   OUT="build/$NAME.plugin/Contents"
-  ( cd helper && swift build -c release --product coreai-llm-cli --product coreai-diffusion-cli 2>&1 | grep -E "error:|Compiling|Build complete" || true )
-  HELPER="helper/.build/release/coreai-llm-cli"
+  # **`--product` を2つ並べない。** 実測(2026-11・Swift 6.4 の新ビルドシステム swiftbuild):
+  # 最後の1つしかビルドされず、"Build complete" と出るのに coreai-llm-cli が無い。
+  # パッケージ全体をビルドし、出力先は --show-bin-path で引く(新ビルドシステムでは
+  # .build/out/Products/Release に変わった。.build/release はそこへのシンボリックリンク)
+  ( cd helper && swift build -c release 2>&1 | grep -E "error:|Compiling|Build complete" || true )
+  BIN="$(cd helper && swift build -c release --show-bin-path)"
+  HELPER="$BIN/coreai-llm-cli"
   if [ ! -x "$HELPER" ]; then
     echo "ERROR: helper executable not built ($HELPER)"; exit 1
   fi
@@ -78,7 +83,7 @@ if [ "${SDKVER:-0}" -ge 27 ]; then
   mv "build/$NAME.tmp" "$OUT/MacOS/$NAME"
   cp "$HELPER" "$OUT/Helpers/coreai-llm-helper"
   # SwiftPM の resource bundle(tokenizer 等)があれば実行ファイルの隣へ
-  for b in helper/.build/release/*.bundle; do
+  for b in "$BIN"/*.bundle; do
     [ -e "$b" ] && cp -R "$b" "$OUT/Helpers/"
   done
   plist "$NAME" llm-coreai-dat
@@ -88,7 +93,7 @@ if [ "${SDKVER:-0}" -ge 27 ]; then
   # ---------- ③ CoreAI ImageGen TOP(拡散モデル。同じ Swift パッケージの2つ目の実行ファイル)----------
   NAME=CoreAIImageGenTOP
   OUT="build/$NAME.plugin/Contents"
-  DHELPER="helper/.build/release/coreai-diffusion-cli"
+  DHELPER="$BIN/coreai-diffusion-cli"
   if [ ! -x "$DHELPER" ]; then
     echo "ERROR: diffusion helper executable not built ($DHELPER)"; exit 1
   fi

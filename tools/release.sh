@@ -33,7 +33,11 @@ td_released_plugins() {
     # released なのに手元の SDK より新しい minos を要求するものがあれば止める。
     # 黙って除外すると「全部入っている」と誤解される(CoreAI は 26 SDK だと LLM DAT が
     # 作られず、TOP も「unavailable」しか出せない中身で配布されてしまう)
-    local host_sdk; host_sdk="$(xcrun --show-sdk-version 2>/dev/null | cut -d. -f1)"
+    # common/version.sh の td_sdk_version と同じ読み方(xcrun --show-sdk-version は CLT 側の
+    # SDK が新しいと失敗して空になる。空 = 0 扱いで「SDK が古い」と誤判定する)
+    local sdkp host_sdk; sdkp="$(xcrun --show-sdk-path 2>/dev/null)"
+    host_sdk="$(/usr/libexec/PlistBuddy -c "Print :Version" "$sdkp/SDKSettings.plist" 2>/dev/null || xcrun --sdk macosx --show-sdk-version 2>/dev/null || echo 0)"
+    host_sdk="${host_sdk%%.*}"
     local too_new
     too_new="$(grep -v '^#' "$tsv" | awk -F'\t' -v h="${host_sdk:-0}" '$2=="released" && int($3) > h {print $1" (needs macOS "$3" SDK)"}')"
     if [ -n "$too_new" ]; then

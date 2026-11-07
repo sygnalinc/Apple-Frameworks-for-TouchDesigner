@@ -162,3 +162,16 @@ TD_SWIFT_TARGET="arm64-apple-macos$TD_MIN_MACOS"     # swiftc 用
 固定していることがある(古い OS でも動く方が良いので)ため、本体だけを見る。
 
 **確認コマンド**: `otool -l <実行ファイル> | grep -A3 LC_BUILD_VERSION | grep minos`
+
+### macOS 27 専用コードの有効/無効を SDK で決めるとき(2026-11 実測)
+
+- **`xcrun --show-sdk-version` を使わない。** CommandLineTools に新しい SDK(27.2)が入ると、
+  `xcode-select` が Xcode.app を指していても xcrun / clang の既定 SDK は CLT 側になり、
+  `--show-sdk-version` は「SDK cannot be located」で失敗する。`|| echo 0` で受けていると
+  **27 機なのに 26 扱い**になり、27 専用機能がエラー無しでビルドから落ちる
+  (LLM AFM の AFM3 と CoreAI の LLM / ImageGen で実際に起きかけた)。
+  → `common/version.sh` の **`td_sdk_version`**(`xcrun --show-sdk-path` の `SDKSettings.plist` を読む)を使う
+- **`swift build --product A --product B` は最後の1つしかビルドしない**(Swift 6.4 の新ビルドシステム)。
+  "Build complete" と出るのに A が無い。全部要るならパッケージ全体を `swift build -c release`。
+  出力先は `.build/out/Products/Release` に変わった(`.build/release` はそこへのリンク)ので、
+  場所は **`swift build -c release --show-bin-path`** で引く

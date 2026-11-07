@@ -8648,3 +8648,38 @@ Deadzone 0.15 内で正しく無視。**tox から復元したインスタンス
   このセッションには画面クリックの手段が無いので、ユーザーが居るときに行う
   - 常設には第三者製6件(AzureKinect×4 / KinectPlayback / MultiTouchHID)も入っている。入れ替え対象は
     このリポジトリの84件だけ。experimental で未インストールの15件(AVAudio* / SwiftUI* / Phase 等)は入れない
+
+### 2026-11-08 TD が 2025.33230(common=3)に更新されていた → 互換を実測 + SDK 判定のビルド不具合2件を修正
+
+- 前回(10/20)からの環境変化: macOS 27.2(26B123)、**TD は `/Applications/TouchDesigner.app` 2025.33230 の1つだけ**
+  (SDK の `OP_CommonAPIVersion = 3`)。33070 も 32280 もこのマシンには無い。Xcode 27.0 / Swift 6.4 /
+  Metal Toolchain は installed のまま。CommandLineTools に **MacOSX27.2.sdk** が増えていた(10/21・10/30)
+- **TD 33230 の互換(実測)**: demo.toe のコピーを scratchpad で開き MCP から検証
+  - **common=1 を読める**: 常設 Plugins(90個・全 common=1)の84型を新規 create → 全部パラメータ生成・
+    プラグイン読み込みエラー0(出たのは「入力が無い」エラーだけ)。未登録15型は未インストールの experimental
+  - **common=2 を読める**: 10/20 ビルドの成果物を Plugin Path で読ませ、TOP/CHOP/DAT/SOP の4種とも
+    パラメータ生成・エラー無し、CoreText は文字を描画
+  - **common=3 も当然読める**: 33230 SDK で全91フォルダをビルドし直し(scratchpad の git worktree)、
+    4種のロードを確認。**ソースの修正は不要**(SDK ヘッダ由来の offsetof 警告のみ)。99バンドル全て
+    common=3 / minos 26.0
+  - = 互換は引き続き一方向。**既定の TD_APP でビルドすると 33230 以降専用になる**。
+    10/20 の「33070 以降を対象」を守るなら 33070 の SDK が要る(→ ユーザー判断待ち)
+- **ビルド不具合①: `xcrun --show-sdk-version` が失敗して 27 専用機能が黙って落ちる**。
+  CLT に 27.2 SDK が入ると、`xcode-select` が Xcode.app を指したままでも xcrun / clang の既定 SDK は
+  CLT 側(`-isysroot /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk`)になり、`--show-sdk-version` は
+  Xcode の xcodebuild でその SDK を引けず「cannot be located」。`|| echo 0` で受けていたので
+  **LLM AFM が AFM3 無しでビルドされ、CoreAI は LLM CoreAI / ImageGen をスキップ**する状態だった。
+  → `common/version.sh` に **`td_sdk_version`**(`xcrun --show-sdk-path` の SDKSettings.plist を直接読む)を追加し、
+  LLMAFM / CoreAI の build.sh と release.sh(minos 検査)をそれに置換。修正後 `SDK 27.2: AFM3 を有効` /
+  helper の `nm -u` に PrivateCloudComputeLanguageModel 12件を確認
+- **ビルド不具合②: `swift build --product A --product B` は最後の1つしかビルドしない**(Swift 6.4 の
+  新ビルドシステム swiftbuild)。"Build complete" と出るのに coreai-llm-cli が無く CoreAI だけ失敗した。
+  出力先も `.build/out/Products/Release` に変わった(`.build/release` はリンク)。
+  → パッケージ全体を `swift build -c release`、場所は `--show-bin-path` で引く。LLM / ImageGen 両ヘルパと
+  Hub/Crypto の resource bundle が同梱されることを確認
+- **今回の不具合はどちらもエラーで止まらない形**(①は機能が抜けたバイナリ、②は "Build complete" の後で
+  初めて気づく)。OS / CLT / Xcode を上げたら、AFM3 の有無(LLMAFM ログの `AFM3 を有効`)と
+  CoreAI の3バンドルが揃っているかを必ず見る
+- SETUP.md の互換表に 33230 列と common=3 行、skill build.md に上記2件を追記
+- 未実施: リポジトリの `build/` は 10/20 の common=2 のまま(ビルド方針が決まってから作り直す)。
+  検証用 worktree は scratchpad に残置(common=3 のビルド済み)。常設 Plugins も common=1 のまま
