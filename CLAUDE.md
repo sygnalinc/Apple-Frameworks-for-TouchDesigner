@@ -137,9 +137,12 @@ common/build_plugin.sh   単純なObjC++単体プラグイン用の共通ビル�
 
 ## ビルド
 
-- 前提: Xcode(clang++/swiftc)+ TouchDesigner.app(C++ SDKヘッダを流用)
-- SDKヘッダの場所: `/Applications/TouchDesigner.app/Contents/Resources/tfs/Samples/CPlusPlus/`
-  配下の `CHOP/` `CPUMemoryTOP/`(TOP用) `DAT/`。common/build_plugin.sh は `TD_SDK` 環境変数で切替
+- 前提: Xcode(clang++/swiftc)+ TouchDesigner(C++ SDKヘッダを流用)
+- **SDK は「対象の最も古い TD」= 2025.33070(common=2)のものを使う。** `common/td_app.sh` が
+  `/Applications/TouchDesigner*.app` から common が一致するものを選ぶ(既定の TouchDesigner.app が
+  新しくても common=3 に落ちない)。33070 は `/Applications/TouchDesigner_33070.app` として並べて置く。
+  ヘッダは `$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus/` 配下の `CHOP/` `CPUMemoryTOP/`(TOP用) `DAT/`
+  (詳細と互換表は SETUP.md §2.1)
 - 各プラグインは `./build.sh` 一発。ad-hoc署名(`codesign -s -`)まで行う
 - 配布/常用は `~/Library/Application Support/Derivative/TouchDesigner099/Plugins/` へコピー
   → TD再起動でカスタムOPとして登録される
@@ -8683,3 +8686,33 @@ Deadzone 0.15 内で正しく無視。**tox から復元したインスタンス
 - SETUP.md の互換表に 33230 列と common=3 行、skill build.md に上記2件を追記
 - 未実施: リポジトリの `build/` は 10/20 の common=2 のまま(ビルド方針が決まってから作り直す)。
   検証用 worktree は scratchpad に残置(common=3 のビルド済み)。常設 Plugins も common=1 のまま
+
+### 2026-11-08 対象は TouchDesigner 2025.33070 以降を維持(ユーザー判断)— 33070 の SDK でビルドする仕組みにした
+
+- 前項の調査を受けてユーザーが「33070 以降を維持」を選択。ただし手元の TD は 33230(common=3)だけで、
+  既定の SDK でビルドすると 33070 で読めないバンドルになる
+- **TD 2025.33070 を入手して並べて置いた**: 公式アーカイブの `TouchDesigner.2025.33070.arm64.dmg`
+  (760MB・Derivative の Developer ID 署名 + 公証済みを確認・sha256 7a71ddcf…)→
+  **`/Applications/TouchDesigner_33070.app`**。既存の 33230(`/Applications/TouchDesigner.app`)は不変。
+  SDK は common=2、family 版(TOP 12 / CHOP 10 / DAT 4 / SOP 4)と Python 3.11 は 33230 と同じ
+- **`common/td_app.sh` を新設**: ビルドに使う TD を「対象の common(=2)を持つ TD」で選ぶ。
+  `/Applications/TouchDesigner*.app` を走査して common が一致するものの**ビルド番号が最小**のもの。
+  TD_APP 指定時も common が違えば止める(わざとなら `TD_ALLOW_OTHER_COMMON=1`)。見つからなければ
+  入手先 URL を出して止まる。対象を変えるときは `TD_TARGET_COMMON` / `TD_TARGET_BUILD` の2行
+  - `common/version.sh` が source 時にこれで `TD_APP` を決めて export(2回目の source は no-op)。
+    全 build.sh の `${TD_APP:-/Applications/TouchDesigner.app}` を `$TD_APP` に、ハードコードの
+    Python.h パスも `$TD_APP/...` に置換。`$TD_APP` を source より前に使っていた44件の build.sh には
+    cd の直後に `source ../common/version.sh` を挿入(69ファイル変更)
+  - `tools/release.sh` も同じ選び方で SDK_ROOT(= verify が期待する common)を決める
+  - **なぜ仕組みにしたか**: 既定を `/Applications/TouchDesigner.app` にしていたので、TD を上げただけで
+    全ビルドが黙って新しい common になり、古い TD で全滅する。過去2回(08-07 / 09-11)同じ型で事故っている
+- **全91フォルダを 33070 の SDK で再ビルド → 91件成功**。全ログで
+  `TD SDK: /Applications/TouchDesigner_33070.app (2025.33070, common=2)` を確認。
+  成果物99バンドルは全て **common=2 / minos 26.0**、LLM AFM は AFM3 有効、CoreAI は3バンドル揃い
+- **実機ロード検証(両方の TD で全99バンドル)**: 成果物を新しいパスにコピーし、cplusplus ノードの
+  Plugin Path で読ませる方法で、**TD 33070 本体・TD 33230 とも 99/99 が読み込みエラー0・パラメータ生成**。
+  パラメータが増えなかった2つ(CoreWLAN CHOP / Image Capture DAT)は元々パラメータを持たない op
+  (setupParameters が空)で、Image Capture はプラグイン自身の警告が出ている = 動いている
+  - 検証は scratchpad の demo.toe コピーで行い、リポジトリの demo.toe には触れていない
+- 未実施: 常設 Plugins の入れ替え(今は common=1 の旧ビルド。33070/33230 とも読めるので動作は問題ない)。
+  入れ替えると TD 起動時に New Plugin 承認ダイアログが最大84回出るので、ユーザーが居るときに行う

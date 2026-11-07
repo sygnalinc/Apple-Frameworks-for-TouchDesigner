@@ -34,19 +34,33 @@
 
 ## 2. 新しいマシンでやること
 
-### 2.1 TouchDesigner は**同じビルドを入れる**
+### 2.1 TouchDesigner は**対象の最も古いビルドを並べて入れる**
 
-現在の基準は **2025.33070**(2026-10-20 に 33070 以降だけを対象にすると決定。それ以前の TD は対象外)（`defaults read /Applications/TouchDesigner.app/Contents/Info.plist CFBundleVersion` で確認）。
+対象は **TouchDesigner 2025.33070 以降**(2026-10-20 決定・2026-11-08 維持)。ビルドには
+**33070 の SDK(common=2)を使う**。普段使う TD を新しくしてもよいが、**33070 は
+`/Applications/TouchDesigner_33070.app` として残しておく**:
 
-**バージョンが違うと `OP_CommonAPIVersion` が変わり、片方のマシンでビルドしたプラグインが
-もう片方で「invalid opType name」という原因と無関係に見えるエラーで拒否される。**
-実際に踏んでいる（CLAUDE.md 2026-08-07 の記録）。診断は:
+```bash
+curl -fLO https://download.derivative.ca/TouchDesigner.2025.33070.arm64.dmg
+# マウントして TouchDesigner.app を /Applications/TouchDesigner_33070.app という名前でコピー
+```
+
+**SDK は `common/td_app.sh` が自動で選ぶ。** `/Applications/TouchDesigner*.app` の中から
+SDK の `OP_CommonAPIVersion` が対象(2)と一致するものを探す。だから TD を 33230 に上げても、
+ビルドは黙って common=3 にならない。見つからなければ入手先を出して止まる。
+全ビルドの先頭に、どれを使ったかが出る:
+
+```
+TD SDK: /Applications/TouchDesigner_33070.app (2025.33070, common=2)  [common/td_app.sh が選択]
+```
+
+**SDK と動かす TD の common が食い違うと、TD は「invalid opType name」という原因と無関係に見える
+エラーで拒否する。** 実際に踏んでいる（CLAUDE.md 2026-08-07 の記録）。診断は:
 
 ```bash
 cc -o /tmp/apiscan tools/apiscan.c
 /tmp/apiscan <plugin>/Contents/MacOS/<実行ファイル>     # common=N を表示
-grep -m1 'OP_CommonAPIVersion = ' \
-  /Applications/TouchDesigner.app/Contents/Resources/tfs/Samples/CPlusPlus/CHOP/CPlusPlus_Common.h
+common/td_app.sh                                        # 今ビルドに使われる TD を表示
 ```
 
 **互換は一方向**(2026-10-20 / 2026-11-08 実測):
@@ -57,28 +71,23 @@ grep -m1 'OP_CommonAPIVersion = ' \
 | common=2(33070 の SDK) | **拒否**(invalid opType name) | 読める | **読める**(TOP/CHOP/DAT/SOP の4種・CoreText の描画まで) |
 | common=3(33230 の SDK) | 未確認(拒否されるはず) | 未確認(拒否されるはず) | 読める(全91フォルダのビルドと4種のロードを確認) |
 
-2026-11-08 時点でこのマシンの TD は **2025.33230(common=3)だけ**。既定の `TD_APP` でビルドすると
-common=3 になり、**33070 では読めないバンドル**ができる(33070 以降を対象にするなら 33070 の SDK が要る)。
-
 TD は自分が受け付ける common の範囲(Min〜Max)をプラグインへ渡しており、新しい TD は古い common も
 受け付ける。したがって**対応したい最も古い TD の SDK でビルドすれば、それより新しい TD でも動く**。
-逆に新しい SDK でビルドすると古い TD が全滅する。拒否されたら、その TD の SDK でビルドし直す。
+逆に新しい SDK でビルドすると古い TD が全滅する。family 側の API 版(TOP 12 / CHOP 10 / DAT 4 / SOP 4)は
+33070 と 33230 で同じで、違うのは common だけ。
 
-#### TD を複数入れている場合は `TD_APP` で SDK を選ぶ
+#### 別の SDK でわざとビルドするとき
 
-`/Applications/TouchDesigner.app` 以外の SDK でビルドしたいときは `TD_APP` を渡す:
+対象の SDK を変える(= サポートする最古の TD を変える)ときは `common/td_app.sh` の
+`TD_TARGET_COMMON` / `TD_TARGET_BUILD` を書き換える。一時的に別の SDK で試すだけなら:
 
 ```bash
-TD_APP=/Applications/TouchDesigner_2.app ./build.sh   # 各プラグインのフォルダで1つずつ
-export TD_APP=/Applications/TouchDesigner_2.app       # そのシェルの間ずっと有効にする
+TD_APP=/Applications/TouchDesigner.app TD_ALLOW_OTHER_COMMON=1 ./build.sh
 ```
 
-**ビルドの最後に必ず使った SDK が表示される**ので、取り違えたらその場で分かる:
-
-```
-built: .../VisionSubjectTOP.plugin
-  SDK: /Applications/TouchDesigner_2.app (2025.32280)
-```
+`TD_ALLOW_OTHER_COMMON` 無しで対象と違う common の TD を指すと、`td_app.sh` が止める
+(**そのビルドを配布すると古い TD で全プラグインが読めなくなる**ため)。`tools/release.sh` も同じ選び方で
+期待する common を決める。
 
 インストール済みが全部揃っているかの確認:
 

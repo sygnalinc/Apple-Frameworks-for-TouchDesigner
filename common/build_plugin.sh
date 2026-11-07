@@ -17,11 +17,11 @@ set -e
 # （実際に CoreImageCode 等6件がこの状態でビルド不能になっていた）。
 source "$(dirname "${(%):-%N}")/version.sh"
 
-# ビルドに使う TouchDesigner の SDK ヘッダ。TD を複数入れている場合は TD_APP で切り替える:
-#   TD_APP=/Applications/TouchDesigner_2.app ./build.sh
+# ビルドに使う TouchDesigner の SDK ヘッダ。TD_APP は上の version.sh(common/td_app.sh)が
+# 「対象の common を持つ TD」に決めてある。手で選ぶなら TD_APP=... ./build.sh
+# (対象と違う common なら td_app.sh が止める。わざとなら TD_ALLOW_OTHER_COMMON=1)。
 # SDK のバージョンが動かす TD と食い違うと、TD は "provides an invalid opType name" という
 # 原因と無関係に見えるエラーでロードを拒否する(tools/apiscan.c で宣言バージョンを確認できる)。
-TD_APP="${TD_APP:-/Applications/TouchDesigner.app}"
 TD_SDK="${TD_SDK:-$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus/CHOP}"
 
 build_td_plugin() {

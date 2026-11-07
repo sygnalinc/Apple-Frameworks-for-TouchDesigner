@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 source ../common/version.sh
-SDK_TOP="${TD_APP:-/Applications/TouchDesigner.app}/Contents/Resources/tfs/Samples/CPlusPlus/CPUMemoryTOP"
+SDK_TOP="$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus/CPUMemoryTOP"
 EPOCH=$(date +%s)
 rm -rf build
 
@@ -18,7 +18,7 @@ build_one() {
     -Xlinker -install_name -Xlinker "@rpath/$DYLIB" \
     -o "$OUT/Frameworks/$DYLIB"
   # Python.h: Callbacks DAT 自動生成用(シンボルは実行時にTD本体から解決)
-  local PYINC="/Applications/TouchDesigner.app/Contents/Frameworks/Python.framework/Versions/3.11/include/python3.11"
+  local PYINC="$TD_APP/Contents/Frameworks/Python.framework/Versions/3.11/include/python3.11"
   clang++ -std=c++17 -fobjc-arc -O2 -bundle -I "$SDK" -I "$PYINC" -undefined dynamic_lookup \
     "$SRC" -framework Foundation \
     "$OUT/Frameworks/$DYLIB" -Xlinker -rpath -Xlinker @loader_path/../Frameworks \

@@ -7,8 +7,8 @@
 set -e
 cd "$(dirname "$0")"
 source ../common/version.sh
-SDK_CHOP="${TD_APP:-/Applications/TouchDesigner.app}/Contents/Resources/tfs/Samples/CPlusPlus/CHOP"
-PYINC="/Applications/TouchDesigner.app/Contents/Frameworks/Python.framework/Versions/3.11/include/python3.11"
+SDK_CHOP="$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus/CHOP"
+PYINC="$TD_APP/Contents/Frameworks/Python.framework/Versions/3.11/include/python3.11"
 rm -rf build
 
 build_one() {

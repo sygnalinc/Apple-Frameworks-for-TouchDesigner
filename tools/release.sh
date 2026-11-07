@@ -61,7 +61,10 @@ DMG="$REPO/dist/Apple-Frameworks-for-TouchDesigner-v$VERSION.dmg"
 CS=(codesign -f --timestamp --options runtime -s "$SIGN_ID")
 
 # 現在の TD SDK が期待する OP_CommonAPIVersion(バンドルの宣言値と一致必須)
-SDK_ROOT="${TD_APP:-/Applications/TouchDesigner.app}/Contents/Resources/tfs/Samples/CPlusPlus"   # ビルドと同じ TD_APP で判定する
+# ビルドと同じ選び方で SDK を決める(common/td_app.sh = 対象の common を持つ TD)。
+# 既定を /Applications/TouchDesigner.app にすると、TD を上げただけで verify の期待値が変わる
+TD_APP="$("$REPO/common/td_app.sh")" || exit 1
+SDK_ROOT="$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus"
 EXPECT_COMMON="$(grep -h -m1 'OP_CommonAPIVersion = ' "$SDK_ROOT/CHOP/CPlusPlus_Common.h" | sed 's/[^0-9]*\([0-9]*\).*/\1/')"
 
 # 1バンドルを内側から深署名(dylib → ネスト.app/framework → ヘルパ実行ファイル → 本体)

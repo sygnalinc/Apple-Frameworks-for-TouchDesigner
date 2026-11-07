@@ -13,14 +13,20 @@
 TD_MIN_MACOS="${TD_MIN_MACOS:-26.0}"
 export MACOSX_DEPLOYMENT_TARGET="$TD_MIN_MACOS"      # clang++ 用
 
-# どの TouchDesigner の SDK でビルドしているかを毎回表示する。
-# common/build_plugin.sh を通らない手組みの build.sh(1フォルダ複数バンドル・SPM 等)でも
-# ここは必ず source されるので、全ビルドに出る。TD_APP 無しで 33070 の SDK を掴んで
-# common=2 のバンドルを作り、TD 32280 に「plugin not found」と言われる事故を実際に起こした
-_td_app="${TD_APP:-/Applications/TouchDesigner.app}"
-_td_ver="$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$_td_app/Contents/Info.plist" 2>/dev/null || echo "?")"
-echo "TD SDK: $_td_app ($_td_ver)  [TD_APP で切替]"
-unset _td_app _td_ver
+# 2回目以降の source は何もしない(build.sh が先に source し、build_plugin.sh がもう一度 source するため)
+if [ -n "${_TD_VERSION_SH_SOURCED:-}" ]; then return 0; fi
+_TD_VERSION_SH_SOURCED=1
+
+# ビルドに使う TouchDesigner の SDK を決める(common/td_app.sh)。**既定は「このマシンで一番新しい TD」
+# ではなく「対象の common を持つ TD」**。/Applications/TouchDesigner.app を既定にしていたら、TD を
+# 33230 に上げた途端に全ビルドが common=3 になり 33070 で読めなくなるところだった(2026-11-08)。
+# 見つからなければここで止まる(黙って別の SDK に落ちない)。どれを使ったかは毎回表示する
+TD_APP="$("${${(%):-%x}:A:h}/td_app.sh")" || exit 1
+export TD_APP
+_td_ver="$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$TD_APP/Contents/Info.plist" 2>/dev/null || echo "?")"
+_td_common="$(grep -m1 'OP_CommonAPIVersion = ' "$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus/CHOP/CPlusPlus_Common.h" | sed 's/[^0-9]*\([0-9]*\).*/\1/')"
+echo "TD SDK: $TD_APP ($_td_ver, common=$_td_common)  [common/td_app.sh が選択]"
+unset _td_ver _td_common
 TD_SWIFT_TARGET="arm64-apple-macos$TD_MIN_MACOS"     # swiftc 用(-target で明示すること)
 
 # ビルドに使われる macOS SDK のバージョン(例 27.2)。macOS 27 専用コードの有効/無効をこれで決める。

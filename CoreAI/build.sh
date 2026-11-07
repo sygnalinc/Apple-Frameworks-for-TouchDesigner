@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 source ../common/version.sh
 
-TDAPP="${TD_APP:-/Applications/TouchDesigner.app}"
+TDAPP="$TD_APP"
 SDK_TOP="$TDAPP/Contents/Resources/tfs/Samples/CPlusPlus/CPUMemoryTOP"
 SDK_DAT="$TDAPP/Contents/Resources/tfs/Samples/CPlusPlus/DAT"
 EPOCH=$(date +%s)

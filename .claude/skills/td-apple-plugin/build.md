@@ -2,9 +2,11 @@
 
 ## 前提
 
-- Xcode(`clang++` / `swiftc`)+ TouchDesigner.app(C++ SDKヘッダを流用)
-- SDKヘッダ: `/Applications/TouchDesigner.app/Contents/Resources/tfs/Samples/CPlusPlus/`
-  配下の `CHOP/` / `CPUMemoryTOP/`(TOP用) / `DAT/` / `SOP/`
+- Xcode(`clang++` / `swiftc`)+ TouchDesigner(C++ SDKヘッダを流用)
+- SDKヘッダ: `$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus/` 配下の `CHOP/` / `CPUMemoryTOP/`(TOP用) / `DAT/` / `SOP/`
+- **`TD_APP` は `common/version.sh` を source した時点で決まる**(`common/td_app.sh` が「対象の common を
+  持つ TD」= 2025.33070 を選ぶ)。**`$TD_APP` を使う行より前に version.sh を source すること**。
+  TD を新しくしただけで全ビルドが新しい common になり、古い TD で全滅する事故を防ぐ仕組み
 - 各プラグインは `./build.sh` 一発で `build/<Name>.plugin` を作り **ad-hoc署名**(`codesign -s -`)まで行う
 
 ## 単純なObjC++単体プラグイン → 共通ヘルパを使う
@@ -15,7 +17,8 @@
 ```zsh
 #!/bin/zsh
 cd "$(dirname "$0")"
-export TD_SDK="/Applications/TouchDesigner.app/Contents/Resources/tfs/Samples/CPlusPlus/CPUMemoryTOP"
+source ../common/version.sh   # 先に SDK(TD_APP)を決める
+export TD_SDK="$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus/CPUMemoryTOP"
 source ../common/build_plugin.sh
 build_td_plugin CoreImageBokehTOP coreimagebokeh-top CoreImageBokehTOP.mm -- CoreImage CoreGraphics
 ```

@@ -3,12 +3,12 @@
 set -e
 cd "$(dirname "$0")"
 source ../common/version.sh
-SDK_TOP="${TD_APP:-/Applications/TouchDesigner.app}/Contents/Resources/tfs/Samples/CPlusPlus/CPUMemoryTOP"
+SDK_TOP="$TD_APP/Contents/Resources/tfs/Samples/CPlusPlus/CPUMemoryTOP"
 rm -rf build
 build_one() {
   local NAME="$1" SRC="$2" SDK="$3" SUFFIX="$4"
   local OUT="build/$NAME.plugin/Contents"; mkdir -p "$OUT/MacOS"
-  clang++ -std=c++17 -fobjc-arc -O2 -bundle -I "$SDK" -I "/Applications/TouchDesigner.app/Contents/Frameworks/Python.framework/Versions/3.11/include/python3.11" -undefined dynamic_lookup "$SRC" \
+  clang++ -std=c++17 -fobjc-arc -O2 -bundle -I "$SDK" -I "$TD_APP/Contents/Frameworks/Python.framework/Versions/3.11/include/python3.11" -undefined dynamic_lookup "$SRC" \
     -framework Foundation -framework PDFKit -framework CoreGraphics -framework AppKit -o "$OUT/MacOS/$NAME"
   cat > "$OUT/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
